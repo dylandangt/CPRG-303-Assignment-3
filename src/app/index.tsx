@@ -1,98 +1,131 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import ApplicationRow from "../components/ApplicationRow";
+import FilterBar, { type Filter } from "../components/FilterBar";
+import SummaryBar from "../components/SummaryBar";
+import { useApplications } from "../context/ApplicationsContext";
+import type { Status } from "../schemas/applicationSchema";
+import { colors, commonStyles, spacing } from "../theme/theme";
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+const Home = () => {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { applications, loading } = useApplications();
+  const [filter, setFilter] = useState<Filter>("All");
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
+  if (loading) {
+    return <View style={commonStyles.screen} />;
   }
-  if (Device.isDevice) {
+
+  const counts: Record<Status, number> = {
+    Applied: 0,
+    Interview: 0,
+    Offer: 0,
+    Rejected: 0,
+  };
+  applications.forEach((item) => {
+    counts[item.status] += 1;
+  });
+
+  const sorted = [...applications].sort((a, b) => {
+    if (a.dateApplied !== b.dateApplied) {
+      return a.dateApplied < b.dateApplied ? 1 : -1;
+    }
+    return Number(b.id) - Number(a.id);
+  });
+
+  const visible =
+    filter === "All" ? sorted : sorted.filter((item) => item.status === filter);
+
+  const emptyMessage = () => {
+    if (applications.length === 0) {
+      return (
+        <View style={commonStyles.emptyBox}>
+          <Text style={commonStyles.emptyTitle}>No applications yet</Text>
+          <Text style={commonStyles.emptyText}>
+            Tap Add application below to record the first job you apply for.
+          </Text>
+        </View>
+      );
+    }
+
     return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
+      <View style={commonStyles.emptyBox}>
+        <Text style={commonStyles.emptyTitle}>No {filter} applications</Text>
+        <Text style={commonStyles.emptyText}>
+          Try another filter, or choose All to see everything.
+        </Text>
+      </View>
     );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+  };
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+    <View style={commonStyles.screen}>
+      <View style={styles.top}>
+        <SummaryBar counts={counts} total={applications.length} />
+        <FilterBar selected={filter} onSelect={setFilter} />
+      </View>
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
+      <FlatList
+        data={visible}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.list}
+        ItemSeparatorComponent={() => <View style={styles.gap} />}
+        ListEmptyComponent={emptyMessage}
+        renderItem={({ item }) => (
+          <ApplicationRow
+            item={item}
+            onPress={() =>
+              router.push({ pathname: "/form", params: { id: item.id } })
+            }
           />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+        )}
+      />
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+      <View
+        style={[
+          styles.footer,
+          { paddingBottom: insets.bottom + spacing.medium },
+        ]}
+      >
+        <Pressable
+          onPress={() => router.push("/form")}
+          accessibilityRole="button"
+          accessibilityLabel="Add application"
+          style={({ pressed }) => [
+            commonStyles.button,
+            pressed && commonStyles.buttonPressed,
+          ]}
+        >
+          <Text style={commonStyles.buttonText}>+ Add application</Text>
+        </Pressable>
+      </View>
+    </View>
   );
-}
+};
+
+export default Home;
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
+  top: {
+    gap: spacing.small,
+    padding: spacing.medium,
+    paddingBottom: spacing.small,
   },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+  list: {
+    padding: spacing.medium,
+    paddingTop: spacing.small,
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+  gap: {
+    height: 10,
   },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  footer: {
+    backgroundColor: colors.card,
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+    paddingHorizontal: spacing.medium,
+    paddingTop: spacing.medium,
   },
 });
