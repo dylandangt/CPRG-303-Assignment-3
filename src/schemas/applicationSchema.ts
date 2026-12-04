@@ -79,7 +79,7 @@ export const applicationSchema = z
     (data) => !isRealDate(data.dateApplied) || data.dateApplied <= getToday(),
     {
       message:
-        "You wizard, date applied can only be set to today or an earlier date",
+        "Date applied can only be set to today or an earlier date",
       path: ["dateApplied"],
     },
   )
